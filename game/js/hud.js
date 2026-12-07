@@ -1,7 +1,8 @@
 // hud.js — everything drawn over the pitch: the translucent scoreboard
 // (score + clock), the stamina bar, the control hint, the goal banner and
-// the full-time screen. HUD panels are dark and translucent so the game
-// stays visible behind them; text is white on near-black for contrast.
+// the full-time screen. HUD panels are dark glass with a gold rim, kept
+// translucent and pinned to the edges so the game stays visible behind
+// them; text is white on near-black for contrast.
 
 import { formatClock } from './match.js';
 import { roundRect } from './pitch.js';
@@ -9,26 +10,53 @@ import { clamp } from './util.js';
 
 const FONT = 'Arial, "Helvetica Neue", sans-serif';
 
-function panel(ctx, x, y, w, h, alpha) {
-  ctx.fillStyle = `rgba(6, 10, 16, ${alpha})`;
+function panel(ctx, x, y, w, h, alpha, gold = false) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, `rgba(22, 28, 40, ${alpha})`);
+  g.addColorStop(0.5, `rgba(10, 14, 22, ${alpha})`);
+  g.addColorStop(1, `rgba(5, 7, 12, ${alpha})`);
+  ctx.fillStyle = g;
   roundRect(ctx, x, y, w, h, 10);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.strokeStyle = gold ? 'rgba(216, 164, 65, 0.65)' : 'rgba(255, 255, 255, 0.22)';
   ctx.lineWidth = 1;
   roundRect(ctx, x, y, w, h, 10);
+  ctx.stroke();
+  // A lit top edge, like light catching glass.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 1);
+  ctx.lineTo(x + w - 10, y + 1);
+  ctx.stroke();
+}
+
+function kitChip(ctx, x, y, jersey, dark) {
+  const g = ctx.createLinearGradient(0, y, 0, y + 15);
+  g.addColorStop(0, jersey);
+  g.addColorStop(1, dark);
+  ctx.fillStyle = g;
+  roundRect(ctx, x, y, 15, 15, 3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.lineWidth = 1;
+  roundRect(ctx, x, y, 15, 15, 3);
   ctx.stroke();
 }
 
 export function drawScoreboard(ctx, state) {
   const x = 470, y = 12, w = 340, h = 78;
-  panel(ctx, x, y, w, h, 0.97);
+  panel(ctx, x, y, w, h, 0.97, true);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  // Title row.
+  // Title row, over a hairline gold rule.
   ctx.fillStyle = '#FFD76A';
   ctx.font = `bold 11px ${FONT}`;
   ctx.fillText('S E N J A   C U P', 640, y + 17);
-  // Score row: team names in kit colours, score big in white.
+  ctx.fillStyle = 'rgba(216, 164, 65, 0.5)';
+  ctx.fillRect(x + 26, y + 23, w - 52, 1);
+  // Score row: kit chips, team names in kit colours, score big in white.
+  kitChip(ctx, x + 24, y + 33, '#FFB627', '#D18A00');
+  kitChip(ctx, x + w - 39, y + 33, '#0FA3A3', '#067878');
   ctx.font = `bold 21px ${FONT}`;
   ctx.fillStyle = '#FFB627';
   ctx.textAlign = 'right';
@@ -40,10 +68,13 @@ export function drawScoreboard(ctx, state) {
   ctx.font = `bold 30px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText(`${state.score.senja} – ${state.score.arus}`, 640, y + 47);
-  // Clock row.
+  // Clock row, set in its own darker pill.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  roundRect(ctx, 640 - 37, y + 54, 74, 20, 9);
+  ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold 19px ${FONT}`;
-  ctx.fillText(formatClock(state.clock), 640, y + 70);
+  ctx.font = `bold 16px ${FONT}`;
+  ctx.fillText(formatClock(state.clock), 640, y + 69);
 }
 
 export function drawStamina(ctx, state) {
@@ -109,8 +140,14 @@ export function drawGoalBanner(ctx, state, t) {
   ctx.font = `bold 92px ${FONT}`;
   ctx.lineWidth = 10;
   ctx.strokeStyle = 'rgba(10, 8, 4, 0.85)';
+  ctx.shadowColor = 'rgba(255, 150, 30, 0.45)';
+  ctx.shadowBlur = 26;
   ctx.strokeText('GOOOL!', 0, 0);
-  ctx.fillStyle = '#FFB627';
+  const gg = ctx.createLinearGradient(0, -46, 0, 46);
+  gg.addColorStop(0, '#FFF3C4');
+  gg.addColorStop(0.5, '#FFB627');
+  gg.addColorStop(1, '#F08C00');
+  ctx.fillStyle = gg;
   ctx.fillText('GOOOL!', 0, 0);
   ctx.restore();
   ctx.textAlign = 'center';
@@ -136,16 +173,73 @@ export function drawToast(ctx, state) {
   ctx.restore();
 }
 
+// A small gold trophy, painted with gradients — the cup on the
+// full-time panel and, larger and fainter, its watermark.
+function drawTrophy(ctx, cx, cy, s, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  const gold = ctx.createLinearGradient(-16, -20, 16, 22);
+  gold.addColorStop(0, '#8A5A10');
+  gold.addColorStop(0.35, '#FFD76A');
+  gold.addColorStop(0.55, '#FFF3C4');
+  gold.addColorStop(0.75, '#E9A91C');
+  gold.addColorStop(1, '#8A5A10');
+  ctx.fillStyle = gold;
+  // Cup bowl.
+  ctx.beginPath();
+  ctx.moveTo(-16, -20);
+  ctx.lineTo(16, -20);
+  ctx.quadraticCurveTo(15, 2, 5, 7);
+  ctx.lineTo(-5, 7);
+  ctx.quadraticCurveTo(-15, 2, -16, -20);
+  ctx.closePath();
+  ctx.fill();
+  // Handles.
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.arc(-19, -11, 7.5, Math.PI * 0.55, Math.PI * 1.65);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(19, -11, 7.5, -Math.PI * 0.65, Math.PI * 0.45);
+  ctx.stroke();
+  // Stem, base and a star cut into the bowl.
+  ctx.fillRect(-2.6, 7, 5.2, 7);
+  ctx.fillRect(-10, 14, 20, 4.4);
+  ctx.fillStyle = 'rgba(120, 70, 0, 0.55)';
+  ctx.beginPath();
+  const star = (r) => {
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
+      const a2 = a + Math.PI / 5;
+      ctx.lineTo(Math.cos(a) * r, -7 + Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a2) * r * 0.45, -7 + Math.sin(a2) * r * 0.45);
+    }
+  };
+  ctx.moveTo(0, -7 - 6.4);
+  star(6.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawEndScreen(ctx, state) {
   if (state.phase !== 'end') return;
   ctx.fillStyle = 'rgba(4, 8, 14, 0.72)';
   ctx.fillRect(0, 0, 1280, 720);
   const x = 390, y = 130, w = 500, h = 430;
-  panel(ctx, x, y, w, h, 0.94);
+  panel(ctx, x, y, w, h, 0.94, true);
+  drawTrophy(ctx, 640, y + 218, 3.4, 0.10);
   ctx.textAlign = 'center';
+  drawTrophy(ctx, 452, y + 46, 0.85, 0.95);
+  drawTrophy(ctx, 828, y + 46, 0.85, 0.95);
   ctx.fillStyle = '#FFD76A';
   ctx.font = `bold 40px ${FONT}`;
   ctx.fillText('PELUIT AKHIR', 640, y + 62);
+  ctx.fillStyle = 'rgba(216, 164, 65, 0.55)';
+  ctx.fillRect(640 - 120, y + 76, 240, 1.5);
   const winner = state.winner === 'draw'
     ? 'Hasil imbang!'
     : `${state.winner === 'senja' ? 'SENJA FC' : 'ARUS FC'} menang!`;
@@ -166,9 +260,22 @@ export function drawEndScreen(ctx, state) {
   lines.forEach((line, i) => ctx.fillText(line, 640, y + 238 + i * 32));
   // "Main lagi" button: 240 x 52, well above the 44 px touch target.
   const bx = 640 - 120, by = y + 348, bw = 240, bh = 52;
-  ctx.fillStyle = '#FFB627';
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 3;
+  const bg = ctx.createLinearGradient(0, by, 0, by + bh);
+  bg.addColorStop(0, '#FFC94D');
+  bg.addColorStop(0.5, '#FFB627');
+  bg.addColorStop(1, '#E89400');
+  ctx.fillStyle = bg;
   roundRect(ctx, bx, by, bw, bh, 10);
   ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(120, 70, 0, 0.5)';
+  ctx.lineWidth = 1;
+  roundRect(ctx, bx, by, bw, bh, 10);
+  ctx.stroke();
   ctx.fillStyle = '#241A05';
   ctx.font = `bold 22px ${FONT}`;
   ctx.fillText('Main lagi  (R)', 640, by + 34);

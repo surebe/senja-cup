@@ -19,8 +19,19 @@ await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
+// Trap the FIRST snapshot the game publishes: with no human input the
+// AI can tackle and score within a few seconds, so any post-load read
+// races the kick-off state this test wants to verify.
+await page.evaluateOnNewDocument(() => {
+  let val;
+  Object.defineProperty(window, '__senja', {
+    configurable: true,
+    get() { return val; },
+    set(v) { if (!window.__firstSnap) window.__firstSnap = v; val = v; },
+  });
+});
 await page.goto(`http://localhost:${port}/?clock=60`, { waitUntil: 'networkidle0', timeout: 30000 });
-await sleep(500);
+await page.waitForFunction(() => window.__senja, { timeout: 10000 });
 const snap = () => page.evaluate(() => window.__senja);
 
 // Steering: hold the arrow keys that move the active player toward (tx,ty).
@@ -43,9 +54,10 @@ async function releaseKeys() {
   for (const k of [...held]) { await page.keyboard.up(k); held.delete(k); }
 }
 
-let s = await snap();
+let s = await page.evaluate(() => window.__firstSnap || window.__senja);
 console.log('kickoff:', JSON.stringify(s));
 if (s.phase !== 'play' || s.carrier !== 'senja') throw new Error('bad kickoff state');
+s = await snap();
 
 // 1. Pass once (X), then chase the ball.
 await page.keyboard.press('x');

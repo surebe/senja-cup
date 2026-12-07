@@ -1,6 +1,7 @@
-// crowd.js — the stands: seeded dots of supporters around the pitch who
-// bounce when a goal goes in, plus confetti that falls over the goal
-// celebration. Deterministic from a seed, so photo mode is reproducible.
+// crowd.js — the stands: seeded little supporters (head, hair and
+// shoulders in muted colours) around the pitch who bounce when a goal
+// goes in, plus confetti that falls over the goal celebration.
+// Deterministic from a seed, so photo mode is reproducible.
 
 import { PITCH } from './teams.js';
 import { mulberry32 } from './util.js';
@@ -65,17 +66,35 @@ export function spawnConfetti(state, seed) {
   return arr;
 }
 
+const SKIN = ['#F1C27D', '#E8B88A', '#C68642', '#8D5524', '#FFDBAC'];
+const HAIR = ['#191410', '#2E1F14', '#4A2F1B', '#0E0E12', '#6B4A2A'];
+
 // t is the celebration clock in seconds; in photo mode it is frozen, so
-// the frame is identical on every render.
+// the frame is identical on every render. Each supporter is a tiny
+// person: shaded shoulders in his shirt colour, a skin head, dark hair.
+// Skin and hair are picked from his seeded phase, never at random.
 export function drawCrowd(ctx, state, t) {
   const jumping = state.phase === 'goal' || state.crowdJump > 0;
   const ampScale = state.reducedMotion ? 0 : jumping ? 1 : 0.12;
+  ctx.globalAlpha = 0.94;
   for (const d of state.crowd) {
     const bob = Math.abs(Math.sin(t * 5 + d.ph)) * d.amp * ampScale;
+    const y = d.y - bob;
+    const k = Math.floor(d.ph * 997) % SKIN.length;
+    // Shoulders.
     ctx.fillStyle = d.c;
-    ctx.globalAlpha = 0.8;
     ctx.beginPath();
-    ctx.arc(d.x, d.y - bob, 6, 0, Math.PI * 2);
+    ctx.ellipse(d.x, y + 3.4, 5.8, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Head + hair cap.
+    ctx.fillStyle = SKIN[k];
+    ctx.beginPath();
+    ctx.arc(d.x, y - 2.6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = HAIR[k];
+    ctx.beginPath();
+    ctx.arc(d.x, y - 3.1, 3.2, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -99,6 +118,8 @@ export function drawConfetti(ctx, state) {
     ctx.rotate(c.rot);
     ctx.fillStyle = c.c;
     ctx.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    ctx.fillRect(-c.s / 2, -c.s / 4, c.s, 1.1);
     ctx.restore();
   }
 }

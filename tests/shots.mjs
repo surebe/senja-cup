@@ -1,6 +1,7 @@
 // tests/shots.mjs — captures the 4 final screenshots from photo mode.
 // Usage: node tests/shots.mjs [port]  (default 8931; serve.mjs must run)
-// Writes screenshots/{1-cover,2-play,3-goal,4-end}.jpg (1280x720, q90)
+// Writes screenshots/{1-cover,2-play,3-goal,4-end}.jpg (1280x720, q93 —
+// the HD textures need the lower quality to stay under the 256 KiB cap)
 // and PNG twins to /tmp/senja-shots/ for the regression gate.
 import puppeteer from '/home/hatch/workspace/makefun/token-radar/shots-tool/node_modules/puppeteer/lib/puppeteer/puppeteer.js';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -30,7 +31,7 @@ for (const s of shots) {
   await page.goto(`http://localhost:${port}/${s.query}`, { waitUntil: 'networkidle0', timeout: 30000 });
   await new Promise((r) => setTimeout(r, 700));
   const png = await page.screenshot({ type: 'png' });
-  const jpg = await page.screenshot({ type: 'jpeg', quality: 97 });
+  const jpg = await page.screenshot({ type: 'jpeg', quality: 93 });
   writeFileSync(join(repo, 'screenshots', s.name), jpg);
   writeFileSync(join('/tmp/senja-shots', s.name.replace('.jpg', '.png')), png);
   const snap = await page.evaluate(() => window.__senja);
