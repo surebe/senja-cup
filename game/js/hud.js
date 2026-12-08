@@ -1,8 +1,10 @@
-// hud.js — everything drawn over the pitch: the translucent scoreboard
-// (score + clock), the stamina bar, the control hint, the goal banner and
-// the full-time screen. HUD panels are dark glass with a gold rim, kept
-// translucent and pinned to the edges so the game stays visible behind
-// them; text is white on near-black for contrast.
+// hud.js — everything drawn over the pitch, styled like a TV broadcast:
+// a slim scorebug pinned to the top-left corner (kit chips, names, score)
+// with a separate clock tab under it, the stamina bar tucked under the
+// bug, the control hint at the top-right, the goal banner and the
+// full-time screen. Panels are dark glass with a gold rim, translucent
+// and pinned to the edges so the game stays visible behind them; text
+// is white on near-black for contrast.
 
 import { formatClock } from './match.js';
 import { roundRect } from './pitch.js';
@@ -44,83 +46,81 @@ function kitChip(ctx, x, y, jersey, dark) {
 }
 
 export function drawScoreboard(ctx, state) {
-  const x = 470, y = 12, w = 340, h = 78;
-  panel(ctx, x, y, w, h, 0.97, true);
-  ctx.textAlign = 'center';
+  // TV scorebug: one slim row in the top-left corner — kit chip, name,
+  // score, name, kit chip — with the match clock in its own tab below.
+  const x = 16, y = 14, w = 268, h = 54;
+  panel(ctx, x, y, w, h, 0.88, true);
   ctx.textBaseline = 'alphabetic';
-  // Title row, over a hairline gold rule.
-  ctx.fillStyle = '#FFD76A';
-  ctx.font = `bold 11px ${FONT}`;
-  ctx.fillText('S E N J A   C U P', 640, y + 17);
-  ctx.fillStyle = 'rgba(216, 164, 65, 0.5)';
-  ctx.fillRect(x + 26, y + 23, w - 52, 1);
-  // Score row: kit chips, team names in kit colours, score big in white.
-  kitChip(ctx, x + 24, y + 33, '#FFB627', '#D18A00');
-  kitChip(ctx, x + w - 39, y + 33, '#0FA3A3', '#067878');
-  ctx.font = `bold 21px ${FONT}`;
+  kitChip(ctx, x + 10, y + 19, '#FFB627', '#D18A00');
+  kitChip(ctx, x + w - 25, y + 19, '#0FA3A3', '#067878');
+  ctx.font = `bold 18px ${FONT}`;
   ctx.fillStyle = '#FFB627';
-  ctx.textAlign = 'right';
-  ctx.fillText('SENJA', 598, y + 45);
-  ctx.fillStyle = '#5FE3E3';
   ctx.textAlign = 'left';
-  ctx.fillText('ARUS', 682, y + 45);
+  ctx.fillText('SENJA', x + 30, y + 35);
+  ctx.fillStyle = '#5FE3E3';
+  ctx.textAlign = 'right';
+  ctx.fillText('ARUS', x + w - 30, y + 35);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold 30px ${FONT}`;
+  ctx.font = `bold 24px ${FONT}`;
   ctx.textAlign = 'center';
-  ctx.fillText(`${state.score.senja} – ${state.score.arus}`, 640, y + 47);
-  // Clock row, set in its own darker pill.
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  roundRect(ctx, 640 - 37, y + 54, 74, 20, 9);
-  ctx.fill();
+  ctx.fillText(`${state.score.senja} – ${state.score.arus}`, x + w / 2, y + 36);
+  // Clock tab hanging under the bug, like a broadcast graphic.
+  panel(ctx, x, y + h + 4, 84, 26, 0.88);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold 16px ${FONT}`;
-  ctx.fillText(formatClock(state.clock), 640, y + 69);
+  ctx.font = `bold 15px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(formatClock(state.clock), x + 42, y + h + 22);
 }
 
 export function drawStamina(ctx, state) {
   const p = state.active;
   if (!p) return;
-  const x = 24, y = 668;
-  panel(ctx, x - 8, y - 22, 216, 40, 0.55);
+  // Tucked under the scorebug/clock column in the top-left corner, so
+  // the pitch and the near boards stay clear.
+  const x = 16, y = 104;
+  panel(ctx, x, y, 196, 34, 0.55);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `bold 12px ${FONT}`;
-  ctx.fillText('STAMINA', x, y - 8);
-  // Bar: 180 x 10, amber when low, green when full.
-  const w = 180, h = 10;
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.fillText('STAMINA', x + 10, y + 13);
+  // Bar: 176 x 9, amber when low, green when full.
+  const w = 176, h = 9;
+  const bx = x + 10, by = y + 18;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  roundRect(ctx, x, y, w, h, 5);
+  roundRect(ctx, bx, by, w, h, 4.5);
   ctx.fill();
   const v = clamp(p.stamina, 0, 100) / 100;
   ctx.fillStyle = v < 0.25 ? '#FF5A3C' : v < 0.55 ? '#FFB627' : '#37C978';
-  if (v > 0) { roundRect(ctx, x, y, Math.max(6, w * v), h, 5); ctx.fill(); }
+  if (v > 0) { roundRect(ctx, bx, by, Math.max(6, w * v), h, 4.5); ctx.fill(); }
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
   ctx.lineWidth = 1;
-  roundRect(ctx, x, y, w, h, 5);
+  roundRect(ctx, bx, by, w, h, 4.5);
   ctx.stroke();
-  // Shot-charge bar, only while Space is held.
+  // Shot-charge bar, only while Space is held, under the stamina bar.
   if (state.charging) {
-    const cy = y - 44;
+    const cy = y + 40;
+    panel(ctx, x, cy, 196, 30, 0.55);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('TEMBAKAN', x, cy - 8);
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.fillText('TEMBAKAN', x + 10, cy + 12);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    roundRect(ctx, x, cy, w, h, 5);
+    roundRect(ctx, bx, cy + 16, w, h, 4.5);
     ctx.fill();
     ctx.fillStyle = '#FF7A1A';
-    roundRect(ctx, x, cy, Math.max(6, w * clamp(state.charge, 0, 1)), h, 5);
+    roundRect(ctx, bx, cy + 16, Math.max(6, w * clamp(state.charge, 0, 1)), h, 4.5);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    roundRect(ctx, x, cy, w, h, 5);
+    roundRect(ctx, bx, cy + 16, w, h, 4.5);
     ctx.stroke();
   }
 }
 
 export function drawHints(ctx) {
   const text = 'WASD / Panah gerak  •  X umpan  •  Spasi tahan = tembak  •  Shift sprint  •  R main lagi';
-  ctx.font = `13px ${FONT}`;
+  ctx.font = `12.5px ${FONT}`;
   const w = ctx.measureText(text).width + 24;
-  const x = 1280 - w - 16, y = 720 - 34;
+  const x = 1280 - w - 16, y = 14;
   panel(ctx, x, y, w, 26, 0.55);
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'left';
@@ -133,7 +133,7 @@ export function drawGoalBanner(ctx, state, t) {
   const team = state.goalScorer === 'senja' ? 'SENJA FC' : 'ARUS FC';
   const pop = state.reducedMotion ? 1 : 1 + 0.06 * Math.sin(t * 10);
   ctx.save();
-  ctx.translate(640, 300);
+  ctx.translate(640, 322);
   ctx.scale(pop, pop);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -154,9 +154,9 @@ export function drawGoalBanner(ctx, state, t) {
   ctx.font = `bold 24px ${FONT}`;
   ctx.lineWidth = 5;
   ctx.strokeStyle = 'rgba(10, 8, 4, 0.85)';
-  ctx.strokeText(`${team} mencetak gol!  ${state.score.senja} – ${state.score.arus}`, 640, 372);
+  ctx.strokeText(`${team} mencetak gol!  ${state.score.senja} – ${state.score.arus}`, 640, 394);
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(`${team} mencetak gol!  ${state.score.senja} – ${state.score.arus}`, 640, 372);
+  ctx.fillText(`${team} mencetak gol!  ${state.score.senja} – ${state.score.arus}`, 640, 394);
 }
 
 export function drawToast(ctx, state) {

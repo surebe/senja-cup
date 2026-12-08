@@ -1,0 +1,22 @@
+{
+ "senja": {
+  "frames": 7,
+  "cell": 56,
+  "height": 112
+ },
+ "arus": {
+  "frames": 5,
+  "cell": 105,
+  "height": 112
+ },
+ "gk-senja": {
+  "frames": 7,
+  "cell": 70,
+  "height": 112
+ },
+ "gk-arus": {
+  "frames": 7,
+  "cell": 71,
+  "height": 112
+ }
+}

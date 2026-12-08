@@ -24,30 +24,41 @@ const PALETTE = [
 export function initCrowd(seed) {
   const rng = mulberry32(seed);
   const dots = [];
-  // Top and bottom stands. Spacing 20 px and soft dots keep the stands
-  // readable without turning the frame into JPEG noise.
-  for (let y of [34, 54, 74, 94]) {
-    for (let x = 30; x < 1250; x += 32) {
-      dots.push({ x: x + rng() * 10, y: y + rng() * 7, c: PALETTE[Math.floor(rng() * PALETTE.length)], ph: rng() * Math.PI * 2, amp: 3 + rng() * 7 });
+  const push = (x, y, dark) => dots.push({
+    x, y, dark: !!dark,
+    c: PALETTE[Math.floor(rng() * PALETTE.length)],
+    ph: rng() * Math.PI * 2, amp: 3 + rng() * 7,
+  });
+  // Far stand: four rows following the tiers as they widen toward the
+  // pitch (broadcast view — the main stand faces the camera).
+  const farRows = [
+    { y: 45, x0: 120, x1: 1160 },
+    { y: 61, x0: 90, x1: 1190 },
+    { y: 77, x0: 60, x1: 1220 },
+    { y: 90, x0: 36, x1: 1244 },
+  ];
+  for (const row of farRows) {
+    for (let x = row.x0; x < row.x1; x += 30) {
+      push(x + rng() * 9, row.y + rng() * 5);
     }
   }
-  for (let y of [622, 642, 662, 682]) {
-    for (let x = 30; x < 1250; x += 32) {
-      dots.push({ x: x + rng() * 10, y: y + rng() * 7, c: PALETTE[Math.floor(rng() * PALETTE.length)], ph: rng() * Math.PI * 2, amp: 3 + rng() * 7 });
+  // Side wedges: two slanted columns each side, skipping the tunnels.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 15; i++) {
+      const t = i / 14;
+      const y = 140 + t * 440;
+      if (y > 315 && y < 445) continue; // tunnel bay
+      const baseX = side < 0 ? 128 - t * 104 : 1152 + t * 104;
+      push(baseX + (rng() - 0.5) * 10, y + rng() * 6);
+      push(baseX + side * -22 + (rng() - 0.5) * 10, y + 14 + rng() * 6);
+      push(baseX + side * -44 + (rng() - 0.5) * 10, y + 28 + rng() * 6);
     }
   }
-  // Left and right stands (skip the goal mouths so the nets stay clear).
-  for (let x of [16, 36, 56, 76]) {
-    for (let y = 130; y < 600; y += 32) {
-      if (y > 280 && y < 440) continue;
-      dots.push({ x: x + rng() * 9, y: y + rng() * 8, c: PALETTE[Math.floor(rng() * PALETTE.length)], ph: rng() * Math.PI * 2, amp: 3 + rng() * 7 });
-    }
-  }
-  for (let x of [1204, 1224, 1244, 1264]) {
-    for (let y = 130; y < 600; y += 32) {
-      if (y > 280 && y < 440) continue;
-      dots.push({ x: x + rng() * 9, y: y + rng() * 8, c: PALETTE[Math.floor(rng() * PALETTE.length)], ph: rng() * Math.PI * 2, amp: 3 + rng() * 7 });
-    }
+  // Foreground silhouettes: the backs of nearby heads along the bottom
+  // edge, a classic broadcast framing device. Drawn dark (see below).
+  for (let x = 16; x < 1266; x += 27) {
+    push(x + rng() * 8, 703 + rng() * 4, true);
+    push(x + 13 + rng() * 8, 716 + rng() * 3, true);
   }
   return dots;
 }
@@ -80,6 +91,22 @@ export function drawCrowd(ctx, state, t) {
   for (const d of state.crowd) {
     const bob = Math.abs(Math.sin(t * 5 + d.ph)) * d.amp * ampScale;
     const y = d.y - bob;
+    if (d.dark) {
+      // Foreground silhouette: dark head + shoulders, faint warm rim.
+      ctx.fillStyle = '#070A12';
+      ctx.beginPath();
+      ctx.ellipse(d.x, y + 6, 8.6, 6.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(d.x, y - 3, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 176, 92, 0.20)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(d.x, y - 3, 5.4, Math.PI * 1.05, Math.PI * 1.75);
+      ctx.stroke();
+      continue;
+    }
     const k = Math.floor(d.ph * 997) % SKIN.length;
     // Shoulders.
     ctx.fillStyle = d.c;

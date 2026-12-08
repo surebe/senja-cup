@@ -115,9 +115,11 @@ def main():
             print(f"  {name}: panel title {r1:.2f}:1 score {r2:.2f}:1 button {r3:.2f}:1 {'PASS' if good else 'FAIL'}")
             ok &= good
             continue
-        r1, _, _ = percentile_contrast(im.crop((470, 12, 810, 90)))   # scoreboard
-        r2, _, _ = percentile_contrast(im.crop((16, 646, 232, 686)))  # stamina
-        r3, _, _ = percentile_contrast(im.crop((880, 686, 1264, 712)))  # hints
+        # WE broadcast layout: scorebug + clock tab top-left, stamina
+        # under the bug, hints top-right (see notes/AUDIT-WE.md).
+        r1, _, _ = percentile_contrast(im.crop((16, 12, 290, 100)))   # scorebug + clock
+        r2, _, _ = percentile_contrast(im.crop((16, 102, 214, 140)))  # stamina
+        r3, _, _ = percentile_contrast(im.crop((700, 12, 1264, 42)))  # hints
         good = r1 >= 4.5 and r2 >= 4.5 and r3 >= 4.5
         ok &= good
         print(f"  {name}: scoreboard {r1:.2f}:1 stamina {r2:.2f}:1 hints {r3:.2f}:1 {'PASS' if good else 'FAIL'}")

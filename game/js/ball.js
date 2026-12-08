@@ -1,9 +1,13 @@
 // ball.js — ball physics: friction, wall bounces, rising shots (height z),
 // motion trail, and the painted match ball: a shaded sphere with a true
 // pentagon pattern that rolls as it travels, plus a specular highlight.
+// Drawing goes through the broadcast projection (view.js): the ball
+// sits on its projected ground point, lifts by its height z and shrinks
+// with depth like everything else on the pitch.
 
 import { PITCH } from './teams.js';
 import { clamp } from './util.js';
+import { proj, scaleAt, liftAt } from './view.js';
 
 export function createBall() {
   return {
@@ -90,31 +94,36 @@ function pentagon(ctx, x, y, r, rot) {
 }
 
 export function drawBall(ctx, ball) {
-  // Motion trail: warm fading ghosts behind a fast ball.
+  const [bx, gy] = proj(ball.x, ball.y);
+  const s = scaleAt(ball.y);
+  // Motion trail: warm fading ghosts behind a fast ball, each ghost on
+  // its own projected ground point with its own recorded height.
   const speed = Math.hypot(ball.vx, ball.vy);
   if (speed > 240 && ball.trail.length > 2) {
     for (let i = 0; i < ball.trail.length; i++) {
       const t = ball.trail[i];
       const f = i / ball.trail.length;
+      const [tx, tgy] = proj(t.x, t.y);
+      const ty = tgy - (t.z || 0) * liftAt(t.y);
       ctx.fillStyle = `rgba(255, 250, 235, ${(f * 0.30).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(t.x, t.y - (t.z || 0), 3 + f * 5, 0, Math.PI * 2);
+      ctx.arc(tx, ty, (3 + f * 5) * scaleAt(t.y), 0, Math.PI * 2);
       ctx.fill();
     }
   }
   // Shadow on the grass, shrinking and fading as the ball rises.
-  const lift = clamp(ball.z, 0, 90);
-  ctx.fillStyle = `rgba(8, 22, 6, ${(0.34 - lift * 0.0022).toFixed(3)})`;
+  const zc = clamp(ball.z, 0, 90);
+  ctx.fillStyle = `rgba(8, 22, 6, ${(0.34 - zc * 0.0022).toFixed(3)})`;
   ctx.beginPath();
-  ctx.ellipse(ball.x + 2, ball.y + 5, 11 - lift * 0.05, 5 - lift * 0.02, 0, 0, Math.PI * 2);
+  ctx.ellipse(bx + 2 * s, gy + 3.5 * s, (11 - zc * 0.05) * s, (4.6 - zc * 0.02) * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // The sphere: light falls from the upper left, the rim falls to grey.
-  const by = ball.y - ball.z;
-  const r = 9 + lift * 0.09;
+  const by = gy - ball.z * liftAt(ball.y);
+  const r = (9 + zc * 0.07) * s;
   const g = ctx.createRadialGradient(
-    ball.x - r * 0.38, by - r * 0.42, r * 0.15,
-    ball.x, by, r * 1.22,
+    bx - r * 0.38, by - r * 0.42, r * 0.15,
+    bx, by, r * 1.22,
   );
   g.addColorStop(0, '#FFFFFF');
   g.addColorStop(0.55, '#EFF2F4');
@@ -122,7 +131,7 @@ export function drawBall(ctx, ball) {
   g.addColorStop(1, '#9AA6B1');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(ball.x, by, r, 0, Math.PI * 2);
+  ctx.arc(bx, by, r, 0, Math.PI * 2);
   ctx.fill();
 
   // Pentagon pattern, clipped to the sphere. The pattern rolls with
@@ -131,13 +140,13 @@ export function drawBall(ctx, ball) {
   const spin = (ball.x * 0.9 + ball.y * 0.55) / Math.max(6, r);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(ball.x, by, r - 0.6, 0, Math.PI * 2);
+  ctx.arc(bx, by, r - 0.6, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = '#22262D';
-  pentagon(ctx, ball.x, by, r * 0.40, spin);
+  pentagon(ctx, bx, by, r * 0.40, spin);
   for (let i = 0; i < 5; i++) {
     const a = spin + (i / 5) * Math.PI * 2 - Math.PI / 2;
-    pentagon(ctx, ball.x + Math.cos(a) * r * 0.86, by + Math.sin(a) * r * 0.86, r * 0.30, spin + i * 0.63);
+    pentagon(ctx, bx + Math.cos(a) * r * 0.86, by + Math.sin(a) * r * 0.86, r * 0.30, spin + i * 0.63);
   }
   // Seams running from the centre pentagon out to its neighbours.
   ctx.strokeStyle = 'rgba(40, 46, 54, 0.4)';
@@ -145,8 +154,8 @@ export function drawBall(ctx, ball) {
   ctx.beginPath();
   for (let i = 0; i < 5; i++) {
     const a = spin + (i / 5) * Math.PI * 2 - Math.PI / 2;
-    ctx.moveTo(ball.x + Math.cos(a) * r * 0.40, by + Math.sin(a) * r * 0.40);
-    ctx.lineTo(ball.x + Math.cos(a) * r * 0.60, by + Math.sin(a) * r * 0.60);
+    ctx.moveTo(bx + Math.cos(a) * r * 0.40, by + Math.sin(a) * r * 0.40);
+    ctx.lineTo(bx + Math.cos(a) * r * 0.60, by + Math.sin(a) * r * 0.60);
   }
   ctx.stroke();
   ctx.restore();
@@ -155,10 +164,10 @@ export function drawBall(ctx, ball) {
   ctx.strokeStyle = 'rgba(24, 28, 34, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(ball.x, by, r - 0.4, 0, Math.PI * 2);
+  ctx.arc(bx, by, r - 0.4, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.beginPath();
-  ctx.ellipse(ball.x - r * 0.36, by - r * 0.44, r * 0.30, r * 0.17, -0.6, 0, Math.PI * 2);
+  ctx.ellipse(bx - r * 0.36, by - r * 0.44, r * 0.30, r * 0.17, -0.6, 0, Math.PI * 2);
   ctx.fill();
 }
