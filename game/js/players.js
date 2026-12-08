@@ -1,7 +1,7 @@
 // players.js — the controlled player: movement, sprint + stamina, and
 // active-player switching (the ring). AI teammates and opponents live
 // in ai.js; this file only moves whoever the human controls and draws
-// the ten players as upright broadcast sprites: painted full figures
+// the twenty-four players as upright broadcast sprites: painted figures
 // (assets/*.png, cut from generated sheets — see work-sprites/) that
 // stand on the grass, shrink with depth, run through a real stride
 // cycle and turn toward their facing, each on a soft ground shadow.
@@ -168,7 +168,7 @@ function drawPlayer(ctx, state, p) {
   // Frame: idle stance when standing, the run cycle when moving. The
   // phase is a pure function of state.time, so photo frames repeat.
   const speed = Math.hypot(p.vx || 0, p.vy || 0);
-  const phase = state.time * (7 + speed * 0.05) + p.index * 1.93;
+  const phase = state.time * (7 + speed * 0.05) + p.index * 1.93 + (p.team === 'arus' ? 2.7 : 0);
   let frame = 0;
   if (speed > 14 && !diving) {
     const runCount = sh.frames - 1;

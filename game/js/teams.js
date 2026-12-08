@@ -38,39 +38,51 @@ export const TEAMS = {
   },
 };
 
-// Kick-off shape: GK, 2 defenders, 2 midfielders, 1 forward. The forward
-// stands on the centre spot with the ball; the other forward waits just
-// behind on the opponent's half for the team kicking off.
+// Kick-off shape: full 11-a-side 4-4-2 — GK, a back four, a midfield
+// four and two forwards. Spots are written for SENJA (lining up on the
+// left) and mirrored for ARUS. `hx/hy` is the tactical home the AI
+// anchors to; it differs from the kick-off spot only for the forwards,
+// who start on/near the centre spot but live much higher up the pitch.
 function formation(teamId, kickingOff) {
   const t = TEAMS[teamId];
   const dir = teamId === 'senja' ? 1 : -1; // senja lines up on the left
   const mx = (x) => (teamId === 'senja' ? x : 1280 - x);
-  // The kicking-off forward stands on the centre spot; the other forward
-  // waits outside the centre circle on his own half, staggered off the
-  // midfield line so he never stacks on the midfielder.
-  const fw = kickingOff
+  // The kicking-off striker stands on the centre spot with the ball and
+  // his partner just behind him, outside the circle; the other team's
+  // pair waits in its own half, also clear of the circle (r = 72).
+  const st1 = kickingOff
     ? { x: teamId === 'senja' ? 628 : 652, y: 360 }
-    : { x: teamId === 'senja' ? 560 : 720, y: teamId === 'senja' ? 300 : 420 };
+    : { x: 560, y: 315 };
+  const st2 = kickingOff ? { x: 575, y: 295 } : { x: 560, y: 405 };
   const spots = [
-    { role: 'GK', x: 150, y: 360 },
-    { role: 'DF', x: 330, y: 238 },
-    { role: 'DF', x: 330, y: 482 },
-    { role: 'MF', x: 500, y: 360 },
-    { role: 'FW', x: fw.x, y: fw.y, noMirror: true },
+    { role: 'GK', x: 150, y: 360, hx: 150, hy: 360 },
+    { role: 'DF', x: 305, y: 185, hx: 305, hy: 185 },
+    { role: 'DF', x: 275, y: 300, hx: 275, hy: 300 },
+    { role: 'DF', x: 275, y: 420, hx: 275, hy: 420 },
+    { role: 'DF', x: 305, y: 535, hx: 305, hy: 535 },
+    { role: 'MF', x: 510, y: 175, hx: 510, hy: 175 },
+    { role: 'MF', x: 480, y: 295, hx: 480, hy: 295 },
+    { role: 'MF', x: 480, y: 425, hx: 480, hy: 425 },
+    { role: 'MF', x: 510, y: 545, hx: 510, hy: 545 },
+    { role: 'FW', x: st1.x, y: st1.y, hx: 715, hy: 320, noMirror: kickingOff },
+    { role: 'FW', x: st2.x, y: st2.y, hx: 700, hy: 405 },
   ];
+  const numbers = teamId === 'senja'
+    ? [1, 2, 5, 3, 4, 7, 6, 8, 11, 9, 10]
+    : [1, 2, 3, 4, 5, 6, 7, 8, 11, 9, 10];
   return spots.map((s, i) => ({
     team: teamId,
     index: i,
     role: s.role,
-    number: teamId === 'senja' ? [1, 4, 5, 8, 9][i] : [1, 2, 3, 6, 11][i],
+    number: numbers[i],
     x: s.noMirror ? s.x : mx(s.x),
     y: s.y,
-    homeX: mx(s.x),
-    homeY: s.y,
+    homeX: mx(s.hx),
+    homeY: s.hy,
     vx: 0, vy: 0,
     fx: dir, fy: 0, // facing toward the opponent goal
     stamina: 100,
-    speed: s.role === 'FW' ? 238 : s.role === 'MF' ? 228 : 222,
+    speed: (s.role === 'FW' ? 240 : s.role === 'MF' ? 228 : s.role === 'DF' ? 218 : 222) + (i % 3) * 3,
     sprinting: false,
     tackleCd: 0,
     diveT: 0, // goalkeeper dive animation timer

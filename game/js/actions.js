@@ -6,6 +6,7 @@
 import { PITCH, TEAMS, opponents } from './teams.js';
 import { clamp, dist } from './util.js';
 import { shootBall } from './ball.js';
+import { screenToLogical } from './view.js';
 
 // Aim direction: the movement keys if held, else the mouse if it moved
 // in the last 2 seconds, else straight at the opponent goal.
@@ -22,7 +23,8 @@ export function aimDirection(state, from) {
   }
   const now = state.time;
   if (now - input.mouseMovedAt < 2) {
-    const dx = input.mouseX - from.x, dy = input.mouseY - from.y;
+    const [mx2, my2] = screenToLogical(input.mouseX, input.mouseY);
+    const dx = mx2 - from.x, dy = my2 - from.y;
     const l = Math.hypot(dx, dy);
     if (l > 30) return { x: dx / l, y: dy / l };
   }
@@ -119,7 +121,8 @@ export function releaseShot(state) {
   // A mouse moved in the last 2 seconds steers the shot at the cursor.
   const input = state.input;
   if (state.time - input.mouseMovedAt < 2) {
-    const dx = input.mouseX - carrier.x, dy = input.mouseY - carrier.y;
+    const [mx2, my2] = screenToLogical(input.mouseX, input.mouseY);
+    const dx = mx2 - carrier.x, dy = my2 - carrier.y;
     if (Math.hypot(dx, dy) > 40) {
       const team = TEAMS.senja;
       const goalX = PITCH.x1;

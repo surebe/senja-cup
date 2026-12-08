@@ -1,7 +1,13 @@
-// ai.js — the other nine players: teammates holding shape, opponents
-// pressing the carrier, and goalkeepers tracking the ball.
-// SENJA's AI teammates shift up when we attack; ARUS presses, covers and
-// shoots when it gets close. Nothing here reads the human's input.
+// ai.js — the other twenty-one players in an 11v11: teammates holding a
+// 4-4-2 shape that breathes with the ball, opponents pressing the
+// carrier, and goalkeepers tracking the ball. Every off-ball player is
+// anchored to his formation slot; the anchor shifts modestly with the
+// ball and with possession (defenders drop toward their own goal when
+// defending, forwards stay high), so the pitch reads like football
+// instead of a swarm chasing the ball. SENJA's AI teammates never chase
+// loose balls or press — the human does that through the auto-switched
+// active player (players.js pickActive). Nothing here reads the human's
+// input.
 
 import { PITCH, TEAMS, opponents } from './teams.js';
 import { clamp, dist } from './util.js';
@@ -20,14 +26,27 @@ function moveToward(state, p, tx, ty, mul, dt, minDist) {
   p.stamina = Math.min(100, p.stamina + 10 * dt);
 }
 
-// Where a player stands when the team does not have the ball: home anchor
-// pulled toward the ball, so the shape breathes with play.
+// Per-role shape behaviour: how far the anchor follows the ball sideways
+// (shift), how much of the ball's vertical pull it takes (yFac), and how
+// far the whole line steps up with possession (push, in the team's
+// attacking direction) or drops without it (drop, toward its own goal).
+const ROLE_SHAPE = {
+  DF: { atkShift: 0.20, defShift: 0.16, yFac: 0.55, push: 18, drop: 34 },
+  MF: { atkShift: 0.30, defShift: 0.20, yFac: 0.60, push: 30, drop: 12 },
+  FW: { atkShift: 0.36, defShift: 0.10, yFac: 0.50, push: 44, drop: -6 },
+};
+
+// Where a player stands when he has no specific job: his formation home
+// pulled toward the ball, stepped up or dropped with possession.
 function anchor(state, p) {
   const b = state.ball;
+  const rs = ROLE_SHAPE[p.role] || ROLE_SHAPE.MF;
   const teamHas = b.owner && b.owner.team === p.team;
-  const shift = teamHas ? 0.30 : 0.16;
-  const ax = clamp(p.homeX + (b.x - PITCH.cx) * shift, PITCH.x0 + 30, PITCH.x1 - 30);
-  const ay = clamp(p.homeY + (b.y - PITCH.cy) * shift * 0.6, PITCH.y0 + 30, PITCH.y1 - 30);
+  const shift = teamHas ? rs.atkShift : rs.defShift;
+  const dir = TEAMS[p.team].attacks;
+  const step = teamHas ? rs.push : -rs.drop;
+  const ax = clamp(p.homeX + (b.x - PITCH.cx) * shift + step * dir, PITCH.x0 + 30, PITCH.x1 - 30);
+  const ay = clamp(p.homeY + (b.y - PITCH.cy) * shift * rs.yFac, PITCH.y0 + 30, PITCH.y1 - 30);
   return { x: ax, y: ay };
 }
 
@@ -75,6 +94,19 @@ export function updateAI(state, dt) {
   if (state.phase !== 'play' || state.restart) return;
   if (state.arusShotCd > 0) state.arusShotCd -= dt;
   const b = state.ball;
+  // ARUS pressing order against a SENJA carrier, nearest first.
+  let pressers = null;
+  if (b.owner && b.owner.team === 'senja' && state.kickoffGrace <= 0) {
+    pressers = state.players
+      .filter((q) => q.team === 'arus' && q.role !== 'GK')
+      .sort((a, c) => dist(a.x, a.y, b.x, b.y) - dist(c.x, c.y, b.x, b.y));
+  }
+  // The ARUS man who goes for a loose ball.
+  let arusChaser = null;
+  if (!b.owner && !b.pass) {
+    const mine = state.players.filter((q) => q.team === 'arus' && q.role !== 'GK');
+    arusChaser = mine.reduce((best, q) => (dist(q.x, q.y, b.x, b.y) < dist(best.x, best.y, b.x, b.y) ? q : best), mine[0]);
+  }
   for (const p of state.players) {
     if (p === state.active) continue;
     if (p.role === 'GK') { updateKeeper(state, p, dt); continue; }
@@ -85,19 +117,17 @@ export function updateAI(state, dt) {
     }
     // ARUS with the ball: its carrier shapes the attack.
     if (b.owner === p && p.team === 'arus') { updateArusCarrier(state, p, dt); continue; }
-    // Loose ball: the nearest man of each team chases it.
+    // Loose ball: ARUS sends its nearest man; SENJA's nearest man is the
+    // human's active player, so SENJA's AI holds shape instead of
+    // doubling up on the ball.
     if (!b.owner && !b.pass) {
-      const mine = state.players.filter((q) => q.team === p.team && q.role !== 'GK');
-      const nearest = mine.reduce((best, q) => (dist(q.x, q.y, b.x, b.y) < dist(best.x, best.y, b.x, b.y) ? q : best), mine[0]);
-      if (nearest === p) { moveToward(state, p, b.x, b.y, 1.0, dt); continue; }
+      if (p === arusChaser) { moveToward(state, p, b.x, b.y, 1.0, dt); continue; }
     }
-    // Opponents press the carrier — but stop 30 px short so they jostle
-    // instead of shoving him across the pitch, and never in the first
-    // moments after a kick-off (the human gets a beat to play).
-    if (b.owner && b.owner.team !== p.team && p.team === 'arus' && state.kickoffGrace <= 0) {
-      const pressers = state.players
-        .filter((q) => q.team === 'arus' && q.role !== 'GK')
-        .sort((a, c) => dist(a.x, a.y, b.x, b.y) - dist(c.x, c.y, b.x, b.y));
+    // Opponents press the carrier — the nearest ARUS man only, stopping
+    // 30 px short so he jostles instead of shoving him across the pitch,
+    // and never in the first moments after a kick-off (the human gets a
+    // beat to play). The second-nearest covers the lane to his goal.
+    if (pressers) {
       if (pressers[0] === p) {
         moveToward(state, p, b.x + b.vx * 0.12, b.y + b.vy * 0.12, 0.98, dt, 30);
         // A presser tight on the carrier lunges for the ball: a steal
@@ -117,12 +147,22 @@ export function updateAI(state, dt) {
       }
       if (pressers[1] === p) {
         const gx = PITCH.x1;
-        moveToward(state, p, (b.x + gx) / 2, (b.y + PITCH.cy) / 2, 0.9, dt);
+        moveToward(state, p, b.x + (gx - b.x) * 0.35, b.y + (PITCH.cy - b.y) * 0.35, 0.9, dt);
         continue;
       }
     }
+    // A SENJA forward whose partner carries the ball makes a run beyond
+    // him toward the ARUS goal instead of standing on his home spot.
+    if (b.owner && b.owner.team === 'senja' && p.team === 'senja' && p.role === 'FW') {
+      const gx = PITCH.x1;
+      moveToward(state, p, Math.min(gx - 130, b.owner.x + 150), clamp(b.owner.y + (p.homeY - PITCH.cy) * 0.8, PITCH.y0 + 40, PITCH.y1 - 40), 0.95, dt);
+      continue;
+    }
     // Everyone else: hold the shifted shape, never bunching on the ball.
+    // A man caught far from his slot (after a chase or a restart) runs
+    // back at full pace instead of jogging.
     const a = anchor(state, p);
-    moveToward(state, p, a.x, a.y, 0.8, dt);
+    const da = dist(p.x, p.y, a.x, a.y);
+    moveToward(state, p, a.x, a.y, da > 240 ? 1.0 : 0.8, dt);
   }
 }

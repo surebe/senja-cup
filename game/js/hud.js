@@ -9,6 +9,8 @@
 import { formatClock } from './match.js';
 import { roundRect } from './pitch.js';
 import { clamp } from './util.js';
+import { PITCH, TEAMS } from './teams.js';
+import { cameraQuad } from './view.js';
 
 const FONT = 'Arial, "Helvetica Neue", sans-serif';
 
@@ -279,4 +281,62 @@ export function drawEndScreen(ctx, state) {
   ctx.fillStyle = '#241A05';
   ctx.font = `bold 22px ${FONT}`;
   ctx.fillText('Main lagi  (R)', 640, by + 34);
+}
+
+// Radar minimap, bottom-centre like the reference broadcast: the whole
+// pitch in outline at a uniform 0.2 scale, every player a dot in his
+// kit colour (keepers in their own colours), the ball a white dot, and
+// the camera's current window drawn as a quad — so the eighteen men
+// outside the TV frame stay readable. Screen space, translucent, and
+// hidden once the full-time panel takes the screen.
+const GK_DOT = { senja: '#3ED97A', arus: '#B07FE8' };
+
+export function drawRadar(ctx, state) {
+  if (state.phase === 'end') return;
+  const W = 232, H = 118, x = 640 - W / 2, y = 720 - H - 10;
+  panel(ctx, x, y, W, H, 0.55);
+  const px = x + 8, py = y + 8, pw = W - 16, ph = H - 16;
+  const kx = pw / (PITCH.x1 - PITCH.x0);
+  const ky = ph / (PITCH.y1 - PITCH.y0);
+  const mapX = (lx) => px + (lx - PITCH.x0) * kx;
+  const mapY = (ly) => py + (ly - PITCH.y0) * ky;
+  // Pitch outline, halfway line and centre circle.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px, py, pw, ph);
+  ctx.beginPath();
+  ctx.moveTo(px + pw / 2, py);
+  ctx.lineTo(px + pw / 2, py + ph);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(px + pw / 2, py + ph / 2, PITCH.centreR * kx, PITCH.centreR * ky, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // The camera window.
+  const quad = cameraQuad();
+  ctx.beginPath();
+  quad.forEach(([lx, ly], i) => {
+    if (i === 0) ctx.moveTo(mapX(lx), mapY(ly)); else ctx.lineTo(mapX(lx), mapY(ly));
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.stroke();
+  // Players, then the ball on top.
+  for (const p of state.players) {
+    ctx.fillStyle = p.role === 'GK' ? GK_DOT[p.team] : TEAMS[p.team].jersey;
+    ctx.beginPath();
+    ctx.arc(mapX(p.x), mapY(p.y), 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+  const b = state.ball;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(mapX(b.x), mapY(b.y), 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+  ctx.stroke();
 }

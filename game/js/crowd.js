@@ -89,24 +89,9 @@ export function drawCrowd(ctx, state, t) {
   const ampScale = state.reducedMotion ? 0 : jumping ? 1 : 0.12;
   ctx.globalAlpha = 0.94;
   for (const d of state.crowd) {
+    if (d.dark) continue; // screen-space silhouettes: drawForeground
     const bob = Math.abs(Math.sin(t * 5 + d.ph)) * d.amp * ampScale;
     const y = d.y - bob;
-    if (d.dark) {
-      // Foreground silhouette: dark head + shoulders, faint warm rim.
-      ctx.fillStyle = '#070A12';
-      ctx.beginPath();
-      ctx.ellipse(d.x, y + 6, 8.6, 6.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(d.x, y - 3, 5.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 176, 92, 0.20)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(d.x, y - 3, 5.4, Math.PI * 1.05, Math.PI * 1.75);
-      ctx.stroke();
-      continue;
-    }
     const k = Math.floor(d.ph * 997) % SKIN.length;
     // Shoulders.
     ctx.fillStyle = d.c;
@@ -123,6 +108,33 @@ export function drawCrowd(ctx, state, t) {
     ctx.arc(d.x, y - 3.1, 3.2, Math.PI * 1.02, Math.PI * 1.98);
     ctx.closePath();
     ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Foreground silhouettes (screen space): the backs of nearby heads
+// along the bottom edge. Pinned to the screen, not the world, so the
+// broadcast camera pans the match underneath them.
+export function drawForeground(ctx, state, t) {
+  const jumping = state.phase === 'goal' || state.crowdJump > 0;
+  const ampScale = state.reducedMotion ? 0 : jumping ? 1 : 0.12;
+  ctx.globalAlpha = 0.94;
+  for (const d of state.crowd) {
+    if (!d.dark) continue;
+    const bob = Math.abs(Math.sin(t * 5 + d.ph)) * d.amp * ampScale;
+    const y = d.y - bob;
+    ctx.fillStyle = '#070A12';
+    ctx.beginPath();
+    ctx.ellipse(d.x, y + 6, 8.6, 6.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(d.x, y - 3, 5.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 176, 92, 0.20)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(d.x, y - 3, 5.4, Math.PI * 1.05, Math.PI * 1.75);
+    ctx.stroke();
   }
   ctx.globalAlpha = 1;
 }

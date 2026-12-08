@@ -84,6 +84,94 @@ export function groundEllipse(ctx, x, y, rx, ry) {
   ctx.restore();
 }
 
+/* ------------------------------------------------------------------ */
+/* Broadcast camera. The base projection above renders the whole       */
+/* stadium into a 1280x720 "broadcast frame"; a real TV camera never   */
+/* shows all of it at once. The camera is a window into that frame:    */
+/* zoom 1.9 (about 60% of the pitch length visible), centred on CAM    */
+/* (base-frame px), panning smoothly after the ball with a small       */
+/* lookahead, clamped so the window never leaves the frame. main.js    */
+/* applies it as a canvas transform around the world draws; the HUD    */
+/* is drawn outside it and stays pinned to the screen. Figures grow    */
+/* with the zoom: a near-side player is 50 * 1.14 * 1.9 = 108 px tall  */
+/* on screen, a far-side one 50 * 0.87 * 1.9 = 83 px.                  */
+/* ------------------------------------------------------------------ */
+
+export const CAM = { zoom: 1.9, bx: 640, by: 360 };
+const HALF_W = 640 / CAM.zoom;
+const HALF_H = 360 / CAM.zoom;
+
+function clampCam() {
+  CAM.bx = Math.max(HALF_W, Math.min(1280 - HALF_W, CAM.bx));
+  CAM.by = Math.max(HALF_H, Math.min(720 - HALF_H, CAM.by));
+}
+
+// Live follow: ease toward the ball's projected point plus a clamped
+// lookahead along its velocity, so play is framed before it arrives.
+export function updateCamera(state, dt) {
+  const b = state.ball;
+  const [tx, ty] = proj(b.x, b.y);
+  const [lx, ly] = proj(b.x + b.vx * 0.35, b.y + b.vy * 0.35);
+  const dx = Math.max(-90, Math.min(90, lx - tx));
+  const dy = Math.max(-50, Math.min(50, ly - ty));
+  const k = 1 - Math.exp(-3.5 * dt);
+  CAM.bx += (tx + dx - CAM.bx) * k;
+  CAM.by += (ty + dy - CAM.by) * k;
+  clampCam();
+}
+
+// Photo mode: park the camera exactly on the ball, no easing, no
+// lookahead — the same scene frames identically on every render.
+export function snapCamera(state) {
+  const [bx, by] = proj(state.ball.x, state.ball.y);
+  CAM.bx = bx;
+  CAM.by = by;
+  clampCam();
+}
+
+export function applyCamera(ctx) {
+  ctx.translate(640, 360);
+  ctx.scale(CAM.zoom, CAM.zoom);
+  ctx.translate(-CAM.bx, -CAM.by);
+}
+
+// Inverse projection (base-frame px -> logical pitch coords). projY is
+// monotonic in y, so a binary search inverts it; x then divides out the
+// depth scale. Outside the pitch the result clamps to the touchlines.
+export function unproj(sx, sy) {
+  let lo = PITCH.y0, hi = PITCH.y1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (projY(mid) < sy) lo = mid; else hi = mid;
+  }
+  const y = (lo + hi) / 2;
+  const x = PITCH.cx + (sx - VIEW.cx) / scaleAt(y);
+  return [x, y];
+}
+
+// A screen point (mouse) -> logical pitch coords, through the camera.
+export function screenToLogical(sx, sy) {
+  return unproj((sx - 640) / CAM.zoom + CAM.bx, (sy - 360) / CAM.zoom + CAM.by);
+}
+
+// The camera window as a quad in logical coords (for the radar): the
+// four window corners unprojected and clamped onto the pitch.
+export function cameraQuad() {
+  const pts = [
+    [CAM.bx - HALF_W, CAM.by - HALF_H],
+    [CAM.bx + HALF_W, CAM.by - HALF_H],
+    [CAM.bx + HALF_W, CAM.by + HALF_H],
+    [CAM.bx - HALF_W, CAM.by + HALF_H],
+  ];
+  return pts.map(([sx, sy]) => {
+    const [x, y] = unproj(sx, sy);
+    return [
+      Math.max(PITCH.x0, Math.min(PITCH.x1, x)),
+      Math.max(PITCH.y0, Math.min(PITCH.y1, y)),
+    ];
+  });
+}
+
 // Sample a logical-space arc/circle into a screen path (centre circle,
 // penalty arcs, corner quadrants).
 export function projArc(ctx, cx, cy, r, a0, a1, steps = 40) {

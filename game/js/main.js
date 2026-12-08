@@ -1,5 +1,6 @@
 // main.js — boot, game loop and the shared state object. SENJA CUP is a
-// 5v5 match on a 1280x720 canvas: kick-off, passes, charged shots, goal
+// full 11v11 match on a 1280x720 canvas, seen through a panning
+// broadcast camera (view.js): kick-off, passes, charged shots, goal
 // celebrations, the 02:00 clock and the final whistle.
 //
 // Test hooks (documented, part of the game): ?shot=cover|play|goal|end
@@ -16,8 +17,9 @@ import { drawPlayers, updateControlled, separatePlayers, pickActive } from './pl
 import { updateAI } from './ai.js';
 import { tryPass, tryTackle, startCharge, updateCharge, releaseShot, updateKeeperSave, checkKeeperSave, resolveOutOfBounds, updateRestart } from './actions.js';
 import { resetMatch, updateMatch, checkGoal } from './match.js';
-import { initCrowd, drawCrowd, updateConfetti, drawConfetti } from './crowd.js';
-import { drawScoreboard, drawStamina, drawHints, drawGoalBanner, drawToast, drawEndScreen } from './hud.js';
+import { initCrowd, drawCrowd, drawForeground, updateConfetti, drawConfetti } from './crowd.js';
+import { drawScoreboard, drawStamina, drawHints, drawGoalBanner, drawToast, drawEndScreen, drawRadar } from './hud.js';
+import { applyCamera, updateCamera, snapCamera } from './view.js';
 import { parsePhotoMode, applyPhotoMode } from './photomode.js';
 import { dist } from './util.js';
 
@@ -143,11 +145,16 @@ function update(dt) {
   updateMatch(state, dt);
   updateConfetti(state, dt);
   separatePlayers(state);
+  updateCamera(state, dt);
   if (state.toast && state.toast.t > 0) state.toast.t -= dt;
 }
 
 function render() {
   const t = state.photo ? state.photo.t : state.time;
+  if (state.photo) snapCamera(state);
+  // World pass, through the broadcast camera.
+  ctx.save();
+  applyCamera(ctx);
   drawStands(ctx);
   drawPitch(ctx);
   drawGoals(ctx);
@@ -155,6 +162,10 @@ function render() {
   drawPlayers(ctx, state);
   drawBall(ctx, state.ball);
   drawConfetti(ctx, state);
+  ctx.restore();
+  // Screen pass: foreground silhouettes, radar and the HUD stay pinned.
+  drawForeground(ctx, state, t);
+  drawRadar(ctx, state);
   drawScoreboard(ctx, state);
   drawStamina(ctx, state);
   drawHints(ctx);
@@ -175,6 +186,12 @@ function snapshot() {
     active: a ? { team: a.team, role: a.role, x: Math.round(a.x), y: Math.round(a.y), stamina: Math.round(a.stamina) } : null,
     stats: { ...state.stats },
     winner: state.winner,
+    squad: {
+      total: state.players.length,
+      senja: state.players.filter((p) => p.team === 'senja').length,
+      arus: state.players.filter((p) => p.team === 'arus').length,
+      keepers: state.players.filter((p) => p.role === 'GK').length,
+    },
   };
 }
 

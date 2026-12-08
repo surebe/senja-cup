@@ -156,3 +156,139 @@ Diverifikasi langsung pada 4 screenshot final (1280×720):
   (nama/skor/nama) karena scorebug TV memang memisahkannya dengan
   chip kostum — pengelompokan satu baris di gerbang lama adalah
   artefak tata letak papan tengah yang lama.
+
+---
+
+# TAMBAHAN — 11v11 PENUH + KAMERA SIARAN SEBAGIAN LAPANGAN (8 Des 2026)
+
+Perintah Udin 12:24 WIB: "Kan 11 pemain bola itu" — sepak bola itu
+11 lawan 11, bukan 5v5. Lanjutan 12:25 WIB: di Winning Eleven lapangan
+itu LUAS dan kamera hanya menampilkan SEBAGIAN lapangan mengikuti bola
+— itu sebabnya pemain terlihat besar; bingkai satu-lapangan-penuh kita
+bukan referensinya. Dua-duanya dikerjakan dalam satu commit di atas
+c61dbe6. Tetap TIDAK di-submit, TIDAK di-push.
+
+## Jumlah pemain — catatan koreksi hitungan
+
+Satu tim sepak bola = 11 pemain TERMASUK kiper (4-4-2 = 1 kiper +
+4 bek + 4 gelandang + 2 penyerang). Jadi di lapangan ada **22 figur:
+20 pemain luar + 2 kiper**, 11 per tim. (Brief menyebut "22 luar +
+2 kiper = 24"; itu akan berarti 12 orang per tim dan bukan lagi
+4-4-2 — yang dibangun adalah sepak bola yang sebenarnya: 11 lawan 11
+dengan kiper di dalam sebelasnya.)
+
+Verifikasi jumlah (dump status dari lari screenshot sampul,
+`window.__senja.squad`): **total 22, senja 11, arus 11, keepers 2** —
+sama di keempat frame foto. Di frame sampul, kamera di tengah
+lapangan menampilkan ±7 pemain di dalam jendela; 22 titik radar
+(20 titik kostum + hijau kiper SENJA + ungu kiper ARUS) + dump status
+di atas adalah bukti hitungan penuhnya — tidak ada bidikan lebar
+palsu.
+
+## Formasi & AI 11v11
+
+- `teams.js`: 4-4-2 untuk kedua tim. SENJA: GK (150,360); bek 185/
+  300/420/535 di x≈275–305; gelandang 175/295/425/545 di x≈480–510;
+  penyerang rumah (715,320) & (700,405). ARUS cermin. Kick-off:
+  penyerang pertama di titik tengah, pasangannya di belakang di luar
+  lingkaran; tim yang tidak kick-off menempatkan dua penyerangnya di
+  daerah sendiri di luar lingkaran tengah.
+- `ai.js` ditulis ulang berbasis peran (`ROLE_SHAPE`): jangkar =
+  rumah formasi + tarikan bola (bek 0,20/0,16, gelandang 0,30/0,20,
+  penyerang 0,36/0,10) + langkah garis (bertahan: bek mundur 34 px ke
+  gawang sendiri, gelandang 12, penyerang tetap tinggi; menyerang:
+  garis naik 18/30/44). Bek menahan garis, gelandang mendukung,
+  penyerang menekan & berlari. Pressing ARUS tetap satu penekan +
+  satu penutup jalur gawang; bola lepas hanya dikejar pemain ARUS
+  terdekat (pemain SENJA terdekat adalah pemain aktif manusia lewat
+  auto-switch, jadi AI SENJA menahan bentuk alih-alih mengerumuni
+  bola). Penyerang SENJA yang tidak membawa bola berlari menembus
+  saat pasangannya menggiring. Pemain jauh dari slotnya (>240 px)
+  kembali dengan kecepatan penuh.
+- Kontrol tidak berubah: WASD/panah, X umpan (sasaran = rekan searah
+  bidikan terbaik), Spasi tahan tembak, Shift sprint, R ulangi;
+  auto-switch ke rekan terdekat bola dengan cincin + chevron; stamina
+  = pemain aktif. Statistik (tembakan/umpan/tackle/penyelamatan)
+  terverifikasi menghitung dalam playthrough penuh.
+
+## Kamera siaran (view.js, bagian CAM)
+
+- Proyeksi trapesium WE tetap menjadi "bingkai siaran" 1280×720;
+  kamera adalah jendela ke dalamnya: **zoom 1,9** → lebar jendela
+  674 px bingkai ≈ **63% panjang lapangan terlihat** pada kedalaman
+  tengah (rentang acuan 55–65%).
+- Kamera mengikuti bola (pelulusan eksponensial 3,5/dtk) dengan
+  lookahead kecepatan bola yang dijepit (±90/±50 px bingkai), dijepit
+  ke dalam bingkai (pusat x 337–943, y 189–531). Photo mode:
+  kamera parkir persis di bola, tanpa pelulusan — deterministik.
+- Tinggi pemain di layar: dekat (garis sentuh bawah) 50×1,14×1,9 ≈
+  **108 px**, tengah ≈ 94 px, jauh 50×0,87×1,9 ≈ **83 px** — masuk
+  rentang acuan 85–110 px di sisi dekat, dan jauh di atas 43–57 px
+  versi satu-bingkai. Terverifikasi visual pada sampul: figur
+  penyerang di titik tengah terbaca utuh ±100 px.
+- **Radar minimap** (hud.js `drawRadar`): panel tembus pandang
+  232×118 di bawah-tengah; outline lapangan + garis tengah +
+  lingkaran; **23 titik** — 20 titik warna kostum, 2 titik kiper
+  (hijau/ungu), 1 titik bola putih, dan **quad jendela kamera** hasil
+  unproyeksi keempat sudut jendela. HUD (scorebug, jam, stamina,
+  petunjuk) tetap terpaku di layar di luar transformasi kamera;
+  siluet penonton depan dipisah menjadi lintasan layar
+  (`drawForeground`) supaya tidak terseret kamera. Bidik mouse
+  dikonversi lewat `screenToLogical`.
+
+## Hasil gerbang teknis (lari final 11v11)
+
+- **Playwright playthrough: PASS, 0 page/console error** — kick-off →
+  umpan → serangan → **GOL sungguhan dalam permainan langsung**
+  (ARUS 0–1 pada jam 44; total 9 umpan 7 sukses, 5 tembakan,
+  7 tackle, 4 penyelamatan) → peluit akhir 00:00 + pemenang →
+  R memulai ulang bersih. (Peringatan lama "umpan pertama tak
+  tercatat" muncul lagi: pada saat X ditekan, bola sudah dicuri
+  pressing ARUS — balapan waktu uji, bukan kegagalan umpan;
+  9 umpan tercatat sesudahnya.)
+- **Screenshot**: 121.849 / 141.527 / 175.879 / 85.681 B — semua
+  ≤ 262.144 B, 1280×720.
+- **gates.py: ALL PASS** — pixelmatch 0,004–0,020% (bar 0,5%), SSIM
+  0,976–0,986 (bar 0,95), hash 0; kontras scorebug 17,5–17,7:1,
+  stamina 9,5–11,6:1, petunjuk 10,4–17,5:1, panel akhir 18,0/19,0/
+  10,2:1 (bar 4,5:1).
+- **axe: 0 pelanggaran** di 5 sapuan (live + 4 foto).
+- **OCR: ALL PASS, semua string fuzz 100** (metode crop scorebug 3×
+  yang sama seperti terdokumentasi di atas).
+- **`main.ts` 2× jalan: byte-identik** (dossier 807.055 B dua kali
+  sama persis). Pohon game 152.480 B / 22 berkas — jauh di bawah caps.
+- Catatan lingkungan: `tests/shots.mjs`/`gates.mjs` bawaan repo
+  memakai `waitUntil: networkidle0` yang dua kali kehabisan 30 dtk
+  pada navigasi ketiga di CPU bersama yang lambat ini; tangkapan &
+  sapuan axe untuk gerbang dijalankan dengan varian identik
+  ber-`waitUntil: load` dari /tmp — hasil render & angka gerbangnya
+  yang dilaporkan di atas, tanpa mengubah berkas tes repo.
+
+## Audit visual 11v11 (dicek sendiri pada 4 screenshot + 1 frame live)
+
+| Kriteria | Hasil |
+|---|---|
+| Jumlah 11v11 (11 per tim termasuk kiper) | LULUS — dump status 22/11/11/2 kiper di semua frame; radar sampul memuat 22 titik pemain + bola |
+| Formasi terbaca | LULUS — sampul: dua 4-4-2 mengapit lingkaran tengah; radar memperlihatkan garis bek/gelandang/penyerang kedua tim |
+| Kamera sebagian lapangan + pemain besar | LULUS — ±63% panjang lapangan per bingkai; figur 83–108 px; frame live mengikuti bola ke kotak penalti dengan pemain berpose lari utuh |
+| Kepadatan/kerumunan | LULUS — frame live soak 14 dtk: pemain tersebar di slotnya, tidak ada gerombolan di bola; separasi badan 24 px + disiplin jangkar bekerja |
+| Radar sesuai referensi | LULUS — bawah-tengah, tembus pandang, titik kostum + bola + quad kamera yang bergerak sesuai posisi kamera (di frame gol quad menempel di kanan) |
+| Angka vs indikator | LULUS — scorebug cocok status foto (0–0/02:00, 1–0/01:10, 2–1/00:47, 2–1/00:00); statistik layar akhir cocok photomode |
+
+Cacat yang ditemukan sendiri & catatan jujur:
+- **Tekstur rumput melunak di zoom 1,9**: lapangan adalah bitmap
+  pra-render yang diperbesar kamera — strip memotong terbaca lebar
+  dan datar dari dekat, kalah detail dibanding bingkai-penuh WE.
+  Ini harga dari kamera sebagian; figur (sprite asli) tetap tajam.
+- **Confetti gol jarang di dalam jendela**: pita spawn confetti
+  berada di tengah bingkai dasar, jadi pada frame gol hanya beberapa
+  keping masuk jendela kamera; banner + kiper menyelam membawa
+  adegannya.
+- **SENJA tanpa input kebobolan cepat** (soak tanpa input: 2 gol
+  dalam ±11 dtk permainan): AI SENJA memang tidak menekan — manusia
+  adalah pertahanannya, sama seperti desain 5v5; melawan pemain
+  skrip yang aktif di playthrough, serangan yang sama menghasilkan
+  1 gol dalam 60 dtk. Kesulitan melawan pemain absen bukan
+  diseimbangkan ulang di tugas ini.
+- Pemain di tepi bingkai terpotong sebagian oleh tepi layar saat
+  kamera bergerak — perilaku kamera siaran yang wajar.
